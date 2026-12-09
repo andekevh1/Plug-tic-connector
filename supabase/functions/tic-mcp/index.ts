@@ -40,7 +40,11 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 function isAuthorized(req: Request): boolean {
   const secret = env("MCP_SECRET");
-  if (secret.length < 24) return false; // refuse to run with a weak or missing secret
+  if (secret.length < 24) {
+    // Logged for setup troubleshooting; never logs the value.
+    console.warn(`MCP_SECRET is ${secret ? `only ${secret.length} characters` : "not set"}; refusing all requests.`);
+    return false; // refuse to run with a weak or missing secret
+  }
   const auth = req.headers.get("authorization") ?? "";
   if (auth.toLowerCase().startsWith("bearer ") && timingSafeEqual(auth.slice(7).trim(), secret)) {
     return true;
@@ -48,7 +52,16 @@ function isAuthorized(req: Request): boolean {
   const apiKey = req.headers.get("x-api-key") ?? "";
   if (apiKey && timingSafeEqual(apiKey.trim(), secret)) return true;
   const segments = new URL(req.url).pathname.split("/").filter(Boolean);
-  return segments.some((s) => timingSafeEqual(decodeURIComponent(s), secret));
+  const ok = segments.some((s) => {
+    let seg = s;
+    try { seg = decodeURIComponent(s); } catch { /* keep raw */ }
+    return timingSafeEqual(seg, secret);
+  });
+  if (!ok) {
+    const last = segments[segments.length - 1] ?? "";
+    console.warn(`Rejected request: link secret is ${last.length} characters, MCP_SECRET is ${secret.length}; they don't match.`);
+  }
+  return ok;
 }
 
 // ---------------------------------------------------------------------------

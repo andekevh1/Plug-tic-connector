@@ -1,0 +1,4 @@
+# Only the setting this connector needs. If you deploy into an existing Supabase
+# project that already has a config.toml, copy just this block into it.
+[functions.tic-mcp]
+verify_jwt = false   # Claude can't send a Supabase JWT; the function checks MCP_SECRET itself.
